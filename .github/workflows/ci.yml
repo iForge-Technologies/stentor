@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust fmt / clippy / nextest / doc (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@nextest
+      - name: Format check
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Workspace tests (nextest)
+        run: cargo nextest run --workspace
+      - name: Rustdoc
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --no-deps
+
+  wasm-and-guards:
+    name: wasm32 check & release cipher guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Check stentor-client-wasm for wasm32-unknown-unknown
+        run: cargo check -p stentor-client-wasm --target wasm32-unknown-unknown
+      - name: Verify insecure-test-cipher fails to compile in release builds
+        shell: bash
+        run: |
+          if cargo check --release -p stentor-crypto --features insecure-test-cipher; then
+            echo "::error::insecure-test-cipher MUST fail to compile in release mode!"
+            exit 1
+          fi
+          echo "Verified: release compile rejects insecure-test-cipher."
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  audit:
+    name: cargo-audit (networked advisories)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  proto:
+    name: Protobuf lint & breaking check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: bufbuild/buf-setup-action@v1
+      - name: Lint proto
+        run: buf lint proto
+      - name: Breaking change check against base ref
+        if: github.event_name == 'pull_request' && github.base_ref != ''
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+          if git cat-file -e "origin/${{ github.base_ref }}:proto/buf.yaml" 2>/dev/null; then
+            buf breaking proto --against ".git#ref=origin/${{ github.base_ref }},subdir=proto"
+          else
+            echo "Base ref does not contain proto/buf.yaml; skipping breaking check."
+          fi
+
+  postgres-conformance:
+    name: PostgreSQL 17 storage conformance
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: stentor_test
+          POSTGRES_USER: stentor
+          POSTGRES_PASSWORD: stentor_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U stentor -d stentor_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      STENTOR_TEST_POSTGRES_URL: postgres://stentor:stentor_ci_password@127.0.0.1:5432/stentor_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - name: Run stentor-storage postgres feature tests
+        run: cargo test -p stentor-storage --features postgres
+      - name: Run live PostgreSQL conformance suite (postgres_phase10)
+        run: cargo test -p stentor-testkit --features postgres --test postgres_phase10 -- --nocapture
+
+  web-and-scaffolding:
+    name: Web SDK / UI / Apps / Scaffolding / Playwright
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Build @stentor/web
+        working-directory: sdks/web
+        run: |
+          npm ci
+          npm run build
+      - name: Build @stentor/ui
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+      - name: Build apps/reference-web
+        working-directory: apps/reference-web
+        run: |
+          npm ci
+          npm run build
+      - name: Build apps/admin-web
+        working-directory: apps/admin-web
+        run: |
+          npm ci
+          npm run build
+      - name: Run create-stentor-app smoke test
+        run: node packages/create-stentor-app/test/smoke.mjs
+      - name: Install Playwright Chromium
+        working-directory: apps/reference-web
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright phase 8 & phase 11 specs
+        working-directory: apps/reference-web
+        env:
+          CI: "true"
+        run: npx playwright test tests/pwa_phase8.spec.ts tests/phase11_ui.spec.ts
+
+  docs:
+    name: Docs (mdBook)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: peaceiris/actions-mdbook@v2
+        with:
+          mdbook-version: "latest"
+      - name: Build mdBook
+        run: mdbook build docs/book
+
+  ops-validation:
+    name: Ops validation (Docker / Compose / Helm / Promtool)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose config
+        env:
+          STENTOR_POSTGRES_PASSWORD: ci-dummy-password
+          STENTOR_DOMAIN: stentor.example.test
+          STENTOR_PUBLIC_IP: 203.0.113.10
+          STENTOR_TURN_SECRET: ci-dummy-turn-secret
+          ACME_EMAIL: ops@example.test
+          GRAFANA_ADMIN_PASSWORD: ci-dummy-grafana-password
+        run: docker compose -f deploy/docker-compose.yml config --quiet
+      - name: Lint Helm chart
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.17.0"
+      - name: Run helm lint
+        run: helm lint deploy/helm/stentor
+      - name: Validate Prometheus alert rules with promtool
+        run: |
+          docker run --rm \
+            --entrypoint promtool \
+            -v "${{ github.workspace }}/deploy/grafana/alerts.yml:/alerts.yml:ro" \
+            prom/prometheus:v3.2.1 \
+            check rules /alerts.yml
+      - name: Smoke build Stentor Docker image
+        uses: docker/setup-buildx-action@v3
+      - name: Build deploy/Dockerfile
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          push: false
+          load: false
+          tags: stentor:ci-smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

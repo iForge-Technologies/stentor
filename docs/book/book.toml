@@ -1,0 +1,33 @@
+[book]
+title = "Stentor Documentation"
+authors = ["Stentor Contributors"]
+description = "Self-hosted, Rust-native end-to-end encrypted messenger framework"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "coal"
+git-repository-url = "https://github.com/stentor-project/stentor"
+edit-url-template = "https://github.com/stentor-project/stentor/edit/main/docs/book/{path}"
+site-url = "/"
+no-section-label = false
+
+[output.html.search]
+enable = true
+limit-results = 30
+teaser-word-count = 30
+use-boolean-and = true
+boost-title = 2
+boost-hierarchy = 1
+boost-paragraph = 1
+expand = true
+heading-split-level = 3
+
+[output.html.fold]
+enable = true
+level = 1

@@ -1,0 +1,72 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b110f;
+  --surface: #121b18;
+  --border: #253831;
+  --ink: #e5eeea;
+  --muted: #98b0a5;
+  --accent: #5fa88b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.container {
+  max-width: 640px;
+  margin: 4rem auto;
+  padding: 2rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.brand-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+}
+
+.brand-sub {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+}
+
+.status-box {
+  padding: 1rem;
+  border-radius: 10px;
+  background: #0a0f0d;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  font-size: 0.875rem;
+}
+
+.auth-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.auth-form input {
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0a0f0d;
+  color: var(--ink);
+}
+
+.primary-btn {
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #0b110f;
+  font-weight: 600;
+  cursor: pointer;
+}

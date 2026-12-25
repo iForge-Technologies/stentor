@@ -1,0 +1,300 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Dry-run version label (no GitHub Release published on manual dispatch)"
+        required: false
+        default: "0.0.0-dryrun"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_TOOLCHAIN: "1.100.1"
+
+jobs:
+  semver-gate:
+    name: cargo-semver-checks gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-semver-checks
+      - name: Check API compatibility against previous release tag
+        shell: bash
+        run: |
+          CURRENT_TAG="${GITHUB_REF_NAME}"
+          PREV_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)"
+          if [ -z "${PREV_TAG}" ]; then
+            echo "No previous v* tag found; skipping baseline diff for initial release candidate."
+            exit 0
+          fi
+          echo "Checking semver compatibility against baseline tag: ${PREV_TAG}"
+          for pkg in stentor-proto stentor-core stentor-client-core stentor; do
+            cargo semver-checks check-release -p "${pkg}" --baseline-rev "${PREV_TAG}"
+          done
+
+  build-server:
+    name: Build server/CLI (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+            bin: stentor
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            archive: tar.gz
+            bin: stentor
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            archive: tar.gz
+            bin: stentor
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            archive: tar.gz
+            bin: stentor
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+            bin: stentor.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - name: Build release binary (locked, cli+postgres)
+        run: cargo build --release --locked -p stentor --bin stentor --features cli,postgres --target ${{ matrix.target }}
+      - name: Package artifact (Unix)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          mkdir -p dist staging
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" staging/
+          cp README.md LICENSE* staging/ 2>/dev/null || true
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -czf "dist/stentor-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" -C staging . 2>/dev/null \
+            || tar -czf "dist/stentor-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" -C staging .
+      - name: Package artifact (Windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist, staging | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/${{ matrix.bin }}" staging/
+          Copy-Item README.md staging/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path staging/* -DestinationPath "dist/stentor-${{ github.ref_name }}-${{ matrix.target }}.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  build-android:
+    name: Android NDK .so / AAR scaffold
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-android
+      - uses: taiki-e/install-action@cargo-ndk
+      - name: Build libstentor_client_ffi.so for Android ABIs
+        run: |
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o sdks/android/src/main/jniLibs \
+            build --release --locked -p stentor-client-ffi
+      - name: Package Android jniLibs bundle
+        run: |
+          mkdir -p dist
+          tar -czf "dist/stentor-android-jnilibs-${{ github.ref_name }}.tar.gz" -C sdks/android/src/main jniLibs
+      - name: Build AAR if Gradle wrapper is configured
+        shell: bash
+        run: |
+          if [ -x sdks/android/gradlew ]; then
+            (cd sdks/android && ./gradlew assembleRelease)
+            find sdks/android -name '*-release.aar' -exec cp {} dist/ \;
+          else
+            echo "sdks/android/gradlew not present; shipping cross-compiled jniLibs scaffold tarball."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-android
+          path: dist/*
+          if-no-files-found: error
+
+  build-ios:
+    name: iOS SwiftPM / XCFramework
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim, x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-ios
+      - name: Build static libraries for iOS device & simulator
+        run: |
+          cargo build --release --locked -p stentor-client-ffi --target aarch64-apple-ios
+          cargo build --release --locked -p stentor-client-ffi --target aarch64-apple-ios-sim
+          cargo build --release --locked -p stentor-client-ffi --target x86_64-apple-ios
+      - name: Create universal simulator lib & XCFramework
+        run: |
+          mkdir -p dist/ios-sim headers
+          cp sdks/ios/Sources/StentorFFI/stentor_client_ffiFFI.h headers/
+          cp sdks/ios/Sources/StentorFFI/stentor_client_ffiFFI.modulemap headers/module.modulemap
+          lipo -create \
+            target/aarch64-apple-ios-sim/release/libstentor_client_ffi.a \
+            target/x86_64-apple-ios/release/libstentor_client_ffi.a \
+            -output dist/ios-sim/libstentor_client_ffi.a
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios/release/libstentor_client_ffi.a -headers headers \
+            -library dist/ios-sim/libstentor_client_ffi.a -headers headers \
+            -output dist/StentorClientFFI.xcframework
+          (cd sdks/ios && swift package dump-package > /dev/null)
+          tar -czf "dist/stentor-ios-xcframework-${{ github.ref_name }}.tar.gz" -C dist StentorClientFFI.xcframework
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-ios
+          path: dist/stentor-ios-xcframework-*.tar.gz
+          if-no-files-found: error
+
+  build-desktop:
+    name: Tauri v2 desktop bundle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/desktop/src-tauri -> target"
+      - name: Install Linux Tauri system dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf
+      - name: Build web frontend dependencies & reference-web
+        shell: bash
+        run: |
+          (cd sdks/web && npm ci && npm run build)
+          (cd ui && npm ci && npm run build)
+          (cd apps/reference-web && npm ci && npm run build)
+      - name: Build Tauri v2 bundle
+        working-directory: apps/desktop
+        run: |
+          npm install --no-audit --no-fund
+          npx tauri build
+      - name: Collect desktop bundles
+        shell: bash
+        run: |
+          mkdir -p dist-desktop
+          find apps/desktop/src-tauri/target/release/bundle -type f \( \
+            -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o \
+            -name '*.dmg' -o -name '*.msi' -o -name '*.exe' \
+          \) -exec cp {} dist-desktop/ \;
+          ls -la dist-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: dist-desktop/*
+          if-no-files-found: warn
+
+  sbom-sign-publish:
+    name: SBOM, SHA256SUMS, Cosign & SLSA attestation
+    needs: [semver-gate, build-server, build-android, build-ios, build-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+      - name: Generate CycloneDX 1.5 SBOM
+        env:
+          SOURCE_DATE_EPOCH: "0"
+        run: node scripts/generate-sbom.mjs --out release-artifacts/stentor-${{ github.ref_name }}.cdx.json
+      - name: Generate SHA256SUMS
+        working-directory: release-artifacts
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Cosign keyless sign SHA256SUMS & SBOM
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: release-artifacts
+        env:
+          COSIGN_EXPERIMENTAL: "1"
+        run: |
+          cosign sign-blob --yes \
+            --output-signature SHA256SUMS.sig \
+            --output-certificate SHA256SUMS.pem \
+            SHA256SUMS
+          cosign sign-blob --yes \
+            --output-signature "stentor-${{ github.ref_name }}.cdx.json.sig" \
+            --output-certificate "stentor-${{ github.ref_name }}.cdx.json.pem" \
+            "stentor-${{ github.ref_name }}.cdx.json"
+      - name: Generate GitHub Artifact Attestations (SLSA provenance)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "release-artifacts/*"
+      - name: Publish GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') }}
+          generate_release_notes: true
+          files: release-artifacts/*

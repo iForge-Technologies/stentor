@@ -1,0 +1,50 @@
+[package]
+name = "stentor-client-ffi"
+description = "Mobile/desktop FFI bindings boundary for Stentor via UniFFI (Kotlin/Swift)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "stentor_client_ffi"
+crate-type = ["lib", "cdylib"]
+
+[features]
+default = []
+# Enables the `uniffi-bindgen` host CLI binary for generating Kotlin/Swift bindings.
+cli = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["cli"]
+
+# stentor-client-ffi is the sole crate permitted to opt out of `unsafe_code = "forbid"`
+# because UniFFI proc-macro scaffolding expands to `extern "C"` FFI entrypoints.
+# All handwritten code in this crate contains zero `unsafe` blocks.
+[lints.rust]
+unsafe_code = "allow"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+todo = "deny"
+unimplemented = "deny"
+
+[dependencies]
+stentor-core = { workspace = true, default-features = false }
+stentor-proto = { workspace = true }
+stentor-crypto = { workspace = true, default-features = false, features = ["e2ee", "password", "sframe"] }
+stentor-client-core = { workspace = true, default-features = false, features = ["e2ee"] }
+uniffi = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+base64 = { workspace = true }
+zeroize = { workspace = true }

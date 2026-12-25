@@ -1,0 +1,99 @@
+groups:
+  - name: stentor-availability
+    rules:
+      - alert: StentorInstanceDown
+        expr: up{job="stentor"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Stentor server instance is down"
+          description: "Prometheus failed to scrape {{ $labels.instance }} for more than 1 minute."
+
+      - alert: StentorHighAuthFailureRate
+        expr: rate(stentor_auth_login_failures_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated login failure rate"
+          description: "Authentication failure rate exceeded 10/s on {{ $labels.instance }} for 5 minutes."
+
+  - name: stentor-gateway-backpressure
+    rules:
+      - alert: StentorBackpressureDrops
+        expr: rate(stentor_gateway_backpressure_drops_total[5m]) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway outbound backpressure drops occurring"
+          description: "WebSocket clients are hitting bounded outbound queue limits ({{ $value | printf \"%.2f\" }} drops/s)."
+
+      - alert: StentorMaxConnectionsRejected
+        expr: increase(stentor_gateway_rejected_max_conn_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Gateway rejecting connections due to max_connections"
+          description: "Stentor rejected {{ $value }} WebSocket connections in the last 5 minutes."
+
+      - alert: StentorTurnPacketDrops
+        expr: rate(stentor_turn_dropped_total[5m]) > 5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TURN relay dropping packets"
+          description: "TURN relay drop rate exceeded 5 pps on {{ $labels.instance }}."
+
+  - name: stentor-push-storage-latency
+    rules:
+      - alert: StentorPushFailuresHigh
+        expr: |
+          sum(rate(stentor_push_failed_total[5m]))
+            / clamp_min(sum(rate(stentor_push_sent_total[5m])) + sum(rate(stentor_push_failed_total[5m])), 1)
+          > 0.15
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High content-free push failure ratio"
+          description: "More than 15% of outbound push wakes failed over the past 5 minutes."
+
+      - alert: StentorHighErrorOrConflictRate
+        expr: rate(stentor_e2ee_epoch_conflicts_total[5m]) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated MLS epoch CAS conflicts"
+          description: "Group commit CAS conflict rate exceeded 2/s on {{ $labels.instance }}."
+
+      - alert: StentorHighMemoryUsage
+        expr: process_resident_memory_bytes{job="stentor"} > 3.5e9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Stentor approaching container/systemd memory bound"
+          description: "RSS exceeded 3.5 GiB on {{ $labels.instance }}."
+
+      - alert: StentorStorageWriteStall
+        expr: (rate(stentor_messages_enqueued_total[10m]) == 0) and (stentor_gateway_connections_active > 50)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Possible storage/WAL stall under active connections"
+          description: "Zero messages enqueued for 10m while over 50 WebSocket clients remain connected."
+
+      - alert: StentorHighScrapeLatency
+        expr: scrape_duration_seconds{job="stentor"} > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High /metrics scrape latency"
+          description: "Metrics endpoint latency exceeded 2s (possible event-loop saturation)."

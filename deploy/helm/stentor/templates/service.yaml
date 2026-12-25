@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "stentor.fullname" . }}
+  labels:
+    {{- include "stentor.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.httpPort }}
+      targetPort: http
+      protocol: TCP
+      name: http
+    - port: {{ .Values.service.turnUdpPort }}
+      targetPort: turn-udp
+      protocol: UDP
+      name: turn-udp
+    - port: {{ .Values.service.turnTcpPort }}
+      targetPort: turn-tcp
+      protocol: TCP
+      name: turn-tcp
+    - port: {{ .Values.service.turnsTcpPort }}
+      targetPort: turns-tcp
+      protocol: TCP
+      name: turns-tcp
+    - port: {{ .Values.service.sfuUdpPort }}
+      targetPort: sfu-udp
+      protocol: UDP
+      name: sfu-udp
+  selector:
+    {{- include "stentor.selectorLabels" . | nindent 4 }}

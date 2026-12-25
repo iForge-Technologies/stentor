@@ -1,0 +1,518 @@
+/*
+ * @stentor/ui — Shareable Call Links & Calls Hub Shell (Phase 11)
+ * Strictly uses `--st-*` design tokens and logical CSS properties for RTL parity.
+ */
+
+.stlk-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+}
+
+.stlk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.stlk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border-radius: var(--st-radius-xl);
+  border: 1px solid var(--st-glass-border);
+  background-color: var(--st-panel-glass);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  box-shadow: var(--st-rim-top);
+}
+
+.stlk-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stlk-card-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.stlk-card-sub {
+  margin: 0;
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+.stlk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stlk-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--st-ink-muted);
+}
+
+.stlk-seg-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--st-radius-md);
+  border: 1px solid var(--st-border);
+  background-color: var(--st-bg-subtle);
+}
+
+.stlk-seg-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stlk-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding-inline: 10px;
+  border-radius: var(--st-radius-sm);
+  border: 1px solid var(--st-border);
+  background-color: transparent;
+  color: var(--st-ink-secondary);
+  font-family: var(--st-font-sans);
+  font-size: var(--st-text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--st-dur-fast) var(--st-ease),
+    border-color var(--st-dur-fast) var(--st-ease),
+    color var(--st-dur-fast) var(--st-ease);
+}
+
+.stlk-seg-two .stlk-seg-btn {
+  border-color: transparent;
+}
+
+.stlk-seg-btn:hover {
+  background-color: var(--st-surface-hover);
+  color: var(--st-ink);
+}
+
+.stlk-seg-btn.is-active {
+  background-color: var(--st-accent-soft);
+  border-color: var(--st-accent-border);
+  color: var(--st-ink);
+  box-shadow: var(--st-rim-top);
+}
+
+.stlk-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stlk-toggles .stp-toggle-row {
+  padding-inline: 0;
+  padding-block: 6px;
+  border-bottom: 0;
+}
+
+.stlk-generate-btn {
+  border-radius: var(--st-radius-sm);
+  font-weight: 600;
+}
+
+.stlk-generated-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stlk-generated-url {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: var(--st-radius-sm);
+  border: 1px solid var(--st-border-strong);
+  background-color: var(--st-bg-subtle);
+  color: var(--st-ink);
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stlk-icon-square {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+/* ── Active Links Column ────────────────────────────────────────────────── */
+
+.stlk-active-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stlk-empty {
+  margin: 0;
+  padding: 18px;
+  border-radius: var(--st-radius-md);
+  border: 1px dashed var(--st-border-strong);
+  color: var(--st-ink-muted);
+  font-size: var(--st-text-sm);
+  text-align: center;
+}
+
+.stlk-link-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--st-border-strong);
+  background-color: var(--st-bg-subtle);
+}
+
+.stlk-link-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stlk-link-title {
+  margin: 0;
+  font-size: var(--st-text-base);
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.stlk-link-code {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+.stlk-link-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stlk-chip {
+  padding: 2px 8px;
+  border-radius: var(--st-radius-full);
+  border: 1px solid var(--st-border-strong);
+  background-color: var(--st-surface);
+  color: var(--st-ink-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.stlk-link-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+.stlk-link-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.stlk-revoke-btn {
+  color: var(--st-danger-text);
+  border-color: var(--st-danger-border);
+  background-color: var(--st-danger-soft);
+}
+
+.stlk-revoke-btn:hover {
+  border-color: var(--st-danger);
+}
+
+/* ── Join as Guest Bottom Strip ─────────────────────────────────────────── */
+
+.stlk-guest-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: var(--st-radius-xl);
+  border: 1px solid var(--st-glass-border);
+  background-color: var(--st-panel-glass);
+  box-shadow: var(--st-rim-top);
+}
+
+.stlk-guest-copy h3 {
+  margin: 0;
+  font-size: var(--st-text-base);
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.stlk-guest-copy p {
+  margin: 3px 0 0;
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+.stlk-guest-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stlk-guest-input {
+  width: 220px;
+}
+
+.stlk-sframe-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--st-radius-sm);
+  border: 1px solid var(--st-border-strong);
+  background-color: var(--st-bg-subtle);
+  color: var(--st-ink-secondary);
+  font-size: var(--st-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── QR Modal ───────────────────────────────────────────────────────────── */
+
+.stlk-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+
+.stlk-qr-svg {
+  width: 196px;
+  height: 196px;
+  padding: 14px;
+  border-radius: var(--st-radius-lg);
+  background-color: var(--st-surface-elevated);
+  border: 1px solid var(--st-border-strong);
+  fill: var(--st-ink);
+}
+
+.stlk-qr-url {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+  word-break: break-all;
+  text-align: center;
+}
+
+/* ── CallsHub Upgraded 2-Pane Shell (matches Nano Banana Call Links sheet) */
+
+.stcl-shell {
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background-color: var(--st-bg);
+  background-image: var(--st-canvas-ambient);
+  overflow: hidden;
+}
+
+.stcl-shell-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 12px;
+  gap: 16px;
+  background-color: var(--st-panel-glass);
+  backdrop-filter: var(--st-glass-blur);
+  -webkit-backdrop-filter: var(--st-glass-blur);
+  border-inline-end: 1px solid var(--st-glass-border);
+  overflow-y: auto;
+}
+
+.stcl-create-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--st-accent-border);
+  background-color: var(--st-rail-active-bg);
+  color: var(--st-ink);
+  text-align: start;
+  cursor: pointer;
+  box-shadow: var(--st-rim-top);
+}
+
+.stcl-create-banner-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--st-radius-md);
+  background-color: var(--st-accent-soft);
+  border: 1px solid var(--st-accent-border);
+  color: var(--st-accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.stcl-create-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stcl-create-banner-copy strong {
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+}
+
+.stcl-create-banner-copy span {
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+.stcl-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--st-ink-muted);
+}
+
+.stcl-shell-main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 28px 36px;
+}
+
+.stcl-shell-inner {
+  max-width: 1020px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stcl-topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.stcl-breadcrumb {
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+  margin-bottom: 4px;
+}
+
+.stcl-main-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--st-ink);
+}
+
+.stcl-topbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stcl-e2ee-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--st-radius-sm);
+  border: 1px solid var(--st-border-strong);
+  background-color: var(--st-bg-subtle);
+  color: var(--st-ink-secondary);
+  font-size: var(--st-text-xs);
+  font-weight: 500;
+}
+
+@media (max-width: 1024px) {
+  .stlk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .stcl-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stcl-shell-sidebar {
+    display: none;
+  }
+
+  .stcl-shell-main {
+    padding: 16px 14px 96px;
+  }
+
+  .stcl-main-title {
+    font-size: 22px;
+  }
+
+  .stlk-card {
+    padding: 16px;
+  }
+
+  .stlk-link-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .stlk-link-actions {
+    flex-direction: row;
+  }
+
+  .stlk-link-actions > * {
+    flex: 1;
+  }
+
+  .stlk-guest-controls,
+  .stlk-guest-input {
+    width: 100%;
+  }
+}

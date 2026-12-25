@@ -1,0 +1,5 @@
+# MSRV is checked against the workspace Cargo.toml rust-version.
+too-many-arguments-threshold = 8
+cognitive-complexity-threshold = 25
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

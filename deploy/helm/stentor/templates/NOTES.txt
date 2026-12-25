@@ -1,0 +1,13 @@
+Stentor has been deployed as release {{ .Release.Name }}.
+
+1. Check pod readiness:
+   kubectl get pods -n {{ .Release.Namespace }} -l "app.kubernetes.io/instance={{ .Release.Name }}"
+
+2. Forward the HTTP/WebSocket endpoint locally for verification:
+   kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "stentor.fullname" . }} 8443:{{ .Values.service.httpPort }}
+   curl -fsS http://127.0.0.1:8443/readyz
+
+3. Notes for multi-replica deployments:
+   - Use PostgreSQL (config.storageBackend=postgres, config.listenNotifyEnabled=true).
+   - Use an S3-compatible blob store and ReadWriteMany or external storage rather than SQLite RWO PVC.
+   - Keep /metrics internal only and restrict /v1/admin/* to trusted operator networks.

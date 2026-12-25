@@ -1,0 +1,40 @@
+[advisories]
+ignore = [
+    # Transitive via openmls_rust_crypto 0.6.0 -> ed25519-dalek 2.2.0 / x25519-dalek 2.0.1 -> curve25519-dalek 4.1.3.
+    # Affects AVX-512 backend on nightly only; Stentor compiles on pinned stable without AVX-512 cfg.
+    # Revisit when openmls_rust_crypto upgrades to ed25519-dalek 3 / curve25519-dalek >5.0.0.
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 nightly-only backend; unaffected on stable default backend" },
+    # Transitive via openmls_rust_crypto 0.6.0 -> p256/p384/k256 -> crypto-bigint 0.5.5.
+    # Stentor uses Curve25519 (MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519), not NIST curves.
+    # Revisit when openmls_rust_crypto upgrades RustCrypto elliptic-curve crates.
+    { id = "RUSTSEC-2026-0387", reason = "Transitive via unused NIST curves in openmls_rust_crypto; revisit on upgrade" },
+    # Unmaintained advisory for chrono 0.4.46 (used only for advisory timestamp formatting in stentor-core).
+    # Revisit during dependency hygiene pass to evaluate migration to jiff.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; tracked for migration to jiff" },
+]
+
+[licenses]
+confidence-threshold = 0.8
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+    "MPL-2.0",
+    "OpenSSL",
+    "CDLA-Permissive-2.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

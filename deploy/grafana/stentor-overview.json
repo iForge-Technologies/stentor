@@ -1,0 +1,141 @@
+{
+  "uid": "stentor-overview",
+  "title": "Stentor — Gateway, Auth & Resources",
+  "tags": ["stentor", "gateway", "overview"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active WebSocket Connections",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(stentor_gateway_connections_active)", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" } }, "overrides": [] }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active 1:1 Calls",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(stentor_calls_active)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active SFU Rooms",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(stentor_sfu_rooms_active)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Instances Up",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(up{job=\"stentor\"})", "refId": "A" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Message Throughput (Enqueued vs Live Pushed)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_messages_enqueued_total[1m]))",
+          "legendFormat": "enqueued/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_messages_pushed_live_total[1m]))",
+          "legendFormat": "pushed_live/s",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Backpressure, Rate Limits & Max-Conn Rejections",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_gateway_backpressure_drops_total[1m]))",
+          "legendFormat": "backpressure drops/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_rate_limit_rejections_total[1m]))",
+          "legendFormat": "rate limit rejections/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(stentor_gateway_rejected_max_conn_total[1m]))",
+          "legendFormat": "max conn rejected/s",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Auth Events & Failures",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_auth_registrations_total[5m]))",
+          "legendFormat": "registrations/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_auth_logins_total[5m]))",
+          "legendFormat": "logins/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(stentor_auth_login_failures_total[5m]))",
+          "legendFormat": "login_failures/s",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Memory RSS & Scrape Latency",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "process_resident_memory_bytes{job=\"stentor\"}",
+          "legendFormat": "RSS {{instance}}",
+          "refId": "A"
+        },
+        {
+          "expr": "scrape_duration_seconds{job=\"stentor\"}",
+          "legendFormat": "scrape_s {{instance}}",
+          "refId": "B"
+        }
+      ]
+    }
+  ]
+}

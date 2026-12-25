@@ -1,0 +1,466 @@
+syntax = "proto3";
+
+package stentor.v1;
+
+// Top-level wire frame carried as a binary WebSocket message.
+// Unknown fields are ignored; capabilities are negotiated in Hello.
+message Envelope {
+  uint32 version = 1;
+  bytes request_id = 2; // UUIDv7 (16 bytes), echoed in responses.
+
+  oneof body {
+    Hello hello = 10;
+    Auth auth = 11;
+    Ready ready = 12;
+    Ack ack = 13;
+    Error error = 14;
+    Ping ping = 15;
+    Pong pong = 16;
+
+    SendRequest send = 20;
+    SendResponse send_resp = 21;
+    Deliver deliver = 22;
+    Receipt receipt = 23;
+    Ephemeral ephemeral = 24;
+    SyncRequest sync_req = 25;
+    SyncBatch sync_batch = 26;
+
+    KeyPackageOp key_package = 30;
+    GroupOp group_op = 31;
+
+    CallSignal call_signal = 40;
+    RoomJoin room_join = 41;
+    GroupCallJoin group_call_join = 42;
+    GroupCallLeave group_call_leave = 43;
+    GroupCallSignal group_call_signal = 44;
+    TrackPublish track_publish = 45;
+    SubscriptionUpdate subscription_update = 46;
+    RoomRoster room_roster = 47;
+    MemberEvicted member_evicted = 48;
+
+    BlobOp blob_op = 50;
+    PushRegister push_register = 60;
+    PushUnregister push_unregister = 61;
+    PushRegisterAck push_register_ack = 62;
+  }
+}
+
+enum Lane {
+  LANE_UNSPECIFIED = 0;
+  LANE_RELIABLE = 1;
+  LANE_EPHEMERAL = 2;
+  LANE_PRIORITY = 3;
+}
+
+enum RetentionClass {
+  RETENTION_CLASS_UNSPECIFIED = 0;
+  RETENTION_CLASS_APPLICATION = 1; // Default 30-day unacked TTL.
+  RETENTION_CLASS_HANDSHAKE = 2;   // MLS Commit/Proposal/Welcome (longer independent TTL).
+  RETENTION_CLASS_EPHEMERAL = 3;   // Droppable; never persisted.
+}
+
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_UNAUTHORIZED = 1;
+  ERROR_CODE_FORBIDDEN = 2;
+  ERROR_CODE_NOT_FOUND = 3;
+  ERROR_CODE_RATE_LIMITED = 4;
+  ERROR_CODE_BACKPRESSURE = 5;
+  ERROR_CODE_EPOCH_CONFLICT = 6;
+  ERROR_CODE_PAYLOAD_TOO_BIG = 7;
+  ERROR_CODE_INVALID_FRAME = 8;
+  ERROR_CODE_INTERNAL = 9;
+}
+
+message Error {
+  ErrorCode code = 1;
+  string message = 2; // Developer-facing message; never plaintext content.
+  bool retryable = 3;
+  uint32 retry_after_ms = 4;
+}
+
+message Hello {
+  string client_version = 1;
+  repeated string capabilities = 2; // e.g. "opaque-v1", "mls-1", "sframe-1"
+}
+
+message Auth {
+  bytes device_token = 1; // Opaque bearer token; hashed at rest on the server.
+  bytes resume_token = 2; // Optional resume token from a prior Ready frame.
+}
+
+message Ready {
+  uint64 server_time_ms = 1; // Advisory display/TTL timestamp only.
+  bytes resume_token = 2;
+  uint32 max_frame_bytes = 3;
+  uint32 max_outbound_window = 4;
+  bytes account_id = 5;
+  bytes device_id = 6;
+  uint64 highest_mailbox_seq = 7;
+}
+
+message Ack {
+  uint64 mailbox_seq = 1;
+}
+
+message Ping {
+  uint64 nonce = 1;
+}
+
+message Pong {
+  uint64 nonce = 1;
+}
+
+message DeviceList {
+  repeated bytes device_ids = 1;
+}
+
+message SendRequest {
+  bytes client_msg_id = 1;   // UUIDv7 idempotency key.
+  bytes conversation_id = 2; // Logical conversation/group UUID.
+
+  oneof target {
+    bytes group_id = 3;          // Default: server fans out from routing state.
+    DeviceList direct_devices = 4; // Pre-group control, Welcome, device linking only.
+  }
+
+  bytes ciphertext = 5; // Opaque to the server.
+  Lane lane = 6;
+  RetentionClass retention = 7;
+  uint32 ttl_seconds = 8; // Capped by server policy for the retention class.
+}
+
+// Phase 10: Additive privacy-hardening wire contracts (preserves SendRequest struct compat).
+message SealedSenderEnvelope {
+  bytes conversation_id = 1;
+  bytes ephemeral_sender_pk = 2; // Sealed inside ciphertext outside server routing view.
+  bytes ciphertext = 3;
+}
+
+message FrankingMetadata {
+  bytes commitment = 1; // Sender HMAC commitment (32 bytes) to plaintext + opening nonce.
+  bytes server_tag = 2; // Server HMAC binding tag over commitment + conversation_id + server_ts_ms.
+}
+
+message SendResponse {
+  bytes client_msg_id = 1;
+  uint64 server_ts_ms = 2;
+  bool deduplicated = 3;
+}
+
+message Deliver {
+  uint64 mailbox_seq = 1; // Per-device monotonic cursor.
+  bytes client_msg_id = 2;
+  bytes conversation_id = 3;
+  bytes sender_account = 4;
+  bytes sender_device = 5; // Omitted/blinded where sealed sender applies.
+  bytes ciphertext = 6;
+  uint64 server_ts_ms = 7; // Advisory display/TTL timestamp.
+  RetentionClass retention = 8;
+  bytes franking_tag = 9; // Optional server HMAC tag (Phase 10).
+}
+
+enum ReceiptKind {
+  RECEIPT_KIND_UNSPECIFIED = 0;
+  RECEIPT_KIND_SENT = 1;
+  RECEIPT_KIND_DELIVERED = 2;
+  RECEIPT_KIND_READ = 3;
+}
+
+message Receipt {
+  bytes conversation_id = 1;
+  bytes client_msg_id = 2;
+  ReceiptKind kind = 3;
+  bytes sender_account = 4;
+  bytes sender_device = 5;
+  uint64 server_ts_ms = 6;
+  bytes ciphertext = 7; // Optional E2EE receipt envelope (Phase 3+).
+}
+
+enum EphemeralKind {
+  EPHEMERAL_KIND_UNSPECIFIED = 0;
+  EPHEMERAL_KIND_TYPING_START = 1;
+  EPHEMERAL_KIND_TYPING_STOP = 2;
+  EPHEMERAL_KIND_RECORDING_START = 3;
+  EPHEMERAL_KIND_RECORDING_STOP = 4;
+  EPHEMERAL_KIND_PRESENCE = 5;
+}
+
+message Ephemeral {
+  bytes conversation_id = 1;
+  EphemeralKind kind = 2;
+  bytes sender_account = 3;
+  bytes sender_device = 4;
+  bool online = 5;
+  bytes ciphertext = 6; // Optional E2EE ephemeral payload (Phase 3+).
+  uint64 last_seen_ms = 7; // Optional privacy-controlled last-seen timestamp (0/omitted when hidden).
+}
+
+message SyncRequest {
+  uint64 after_seq = 1;
+  uint32 max_items = 2; // Server-capped pagination.
+  uint32 max_bytes = 3; // Server-capped payload budget.
+}
+
+message SyncBatch {
+  repeated Deliver items = 1;
+  uint64 next_cursor = 2;
+  bool has_more = 3;
+  repeated bytes truncated_groups = 4; // Groups needing External Commit recovery (Phase 3+).
+}
+
+message GroupOp {
+  bytes group_id = 1;
+  uint64 expected_epoch = 2;
+  bool external_commit = 3;
+  bytes payload = 4;
+  bytes ratchet_tree_ref = 5;
+}
+
+// Minimal routing tag for 1:1 call signaling frames.
+// SDP offers/answers, ICE candidates, and DTLS fingerprints travel strictly inside
+// CallSignal.ciphertext so the server remains blind to media negotiation payloads.
+enum CallSignalKind {
+  CALL_SIGNAL_KIND_UNSPECIFIED = 0;
+  CALL_SIGNAL_KIND_RING = 1;
+  CALL_SIGNAL_KIND_ACCEPT = 2;
+  CALL_SIGNAL_KIND_DECLINE = 3;
+  CALL_SIGNAL_KIND_BUSY = 4;
+  CALL_SIGNAL_KIND_ANSWERED_ELSEWHERE = 5;
+  CALL_SIGNAL_KIND_OFFER = 6;
+  CALL_SIGNAL_KIND_ANSWER = 7;
+  CALL_SIGNAL_KIND_ICE_CANDIDATE = 8;
+  CALL_SIGNAL_KIND_ICE_RESTART = 9;
+  CALL_SIGNAL_KIND_HANGUP = 10;
+}
+
+message CallSignal {
+  bytes call_id = 1;        // UUIDv7 call session identifier.
+  bytes target_device = 2;  // Optional once two-stage winner is selected.
+  bytes ciphertext = 3;     // E2EE call payload (SDP, ICE, DTLS fingerprint, capabilities).
+  CallSignalKind kind = 4;  // Minimal routing tag inspected for ring/accept/glare state.
+  bytes target_account = 5; // Optional target account UUIDv7 for multi-device ring fan-out.
+}
+
+message KeyPackageOp {
+  bytes payload = 1;
+}
+
+message RoomJoin {
+  bytes group_id = 1;
+  bytes join_token = 2;
+}
+
+// Phase 7: Group Calls & SFU signaling (blind server: SDP/ICE pass-through only;
+// media payloads are SFrame-encrypted end-to-end above SRTP).
+
+enum TrackKind {
+  TRACK_KIND_UNSPECIFIED = 0;
+  TRACK_KIND_AUDIO = 1;
+  TRACK_KIND_VIDEO = 2;
+  TRACK_KIND_SCREEN = 3;
+}
+
+enum SimulcastLayer {
+  SIMULCAST_LAYER_UNSPECIFIED = 0;
+  SIMULCAST_LAYER_LOW = 1;  // ~180p
+  SIMULCAST_LAYER_MID = 2;  // ~360p
+  SIMULCAST_LAYER_HIGH = 3; // ~720p
+}
+
+enum GroupCallSignalKind {
+  GROUP_CALL_SIGNAL_KIND_UNSPECIFIED = 0;
+  GROUP_CALL_SIGNAL_KIND_OFFER = 1;
+  GROUP_CALL_SIGNAL_KIND_ANSWER = 2;
+  GROUP_CALL_SIGNAL_KIND_RENEGOTIATE = 3;
+  GROUP_CALL_SIGNAL_KIND_ICE_CANDIDATE = 4;
+}
+
+message GroupCallJoin {
+  bytes group_id = 1;
+  bytes join_token = 2;      // Optional membership/admission token.
+  uint64 mls_epoch = 3;      // Sender's current MLS epoch for SFrame alignment.
+  bool audio_enabled = 4;
+  bool video_enabled = 5;
+}
+
+message GroupCallLeave {
+  bytes group_id = 1;
+  string reason = 2;
+}
+
+message GroupCallSignal {
+  bytes group_id = 1;
+  GroupCallSignalKind kind = 2;
+  string sdp_or_candidate = 3; // SDP offer/answer or ICE candidate JSON (no media keys).
+  uint64 mls_epoch = 4;
+}
+
+message SimulcastLayerSpec {
+  string rid = 1;
+  SimulcastLayer layer = 2;
+  uint32 max_bitrate_bps = 3;
+}
+
+message TrackPublish {
+  bytes group_id = 1;
+  string mid = 2;
+  TrackKind kind = 3;
+  bool enabled = 4;
+  repeated SimulcastLayerSpec layers = 5;
+  string content_hint = 6; // e.g. "motion", "detail" (screen share).
+}
+
+message TrackSubscription {
+  bytes target_account = 1;
+  bytes target_device = 2;
+  string mid = 3;
+  SimulcastLayer max_layer = 4;
+  bool pinned = 5;
+}
+
+message SubscriptionUpdate {
+  bytes group_id = 1;
+  uint32 last_n = 2; // Active video stream cap requested by subscriber.
+  repeated TrackSubscription subscriptions = 3;
+}
+
+message RoomParticipant {
+  bytes account_id = 1;
+  bytes device_id = 2;
+  bool audio_enabled = 3;
+  bool video_enabled = 4;
+  bool screen_sharing = 5;
+  bool speaking = 6;
+  uint64 mls_epoch = 7;
+}
+
+message RoomRoster {
+  bytes group_id = 1;
+  uint64 mls_epoch = 2;
+  repeated RoomParticipant participants = 3;
+  bytes active_speaker_account = 4;
+  bytes active_speaker_device = 5;
+}
+
+message MemberEvicted {
+  bytes group_id = 1;
+  bytes evicted_account = 2;
+  bytes evicted_device = 3;
+  uint64 new_mls_epoch = 4;
+  string reason = 5; // Machine-readable reason, e.g. "membership_removed", "disconnect".
+}
+
+message BlobOp {
+  bytes payload = 1;
+}
+
+// Phase 9: Content-free push registration & wake signal schema.
+// Push notifications MUST never carry plaintext content, sender names,
+// group names, or conversation metadata.
+
+enum PushWakeKind {
+  PUSH_WAKE_KIND_UNSPECIFIED = 0;
+  PUSH_WAKE_KIND_MESSAGE = 1;
+  PUSH_WAKE_KIND_CALL_RING = 2;
+  PUSH_WAKE_KIND_CALL_CANCEL = 3;
+}
+
+message PushWakeSignal {
+  PushWakeKind kind = 1;
+  bytes call_id = 2; // Present only for CALL_RING and CALL_CANCEL.
+  uint32 expires_in_secs = 3;
+  bool high_priority = 4;
+}
+
+message PushRegister {
+  string provider = 1; // "webpush", "unifiedpush", "fcm", or "apns".
+  bytes endpoint_payload = 2; // Opaque provider-specific registration JSON/token bytes.
+  string app_id = 3; // Optional application identifier (e.g. bundle ID / UnifiedPush app).
+}
+
+message PushUnregister {
+  string provider = 1;
+}
+
+message PushRegisterAck {
+  bool registered = 1;
+  string provider = 2;
+}
+
+// Phase 11: Extensibility & ecosystem (additive, backward-compatible contracts).
+// Blind-server invariant: plugin/webhook events carry ONLY metadata (opaque IDs,
+// event kinds, timestamps, counts) — never message plaintext or E2EE keys.
+
+enum PluginEventKind {
+  PLUGIN_EVENT_KIND_UNSPECIFIED = 0;
+  PLUGIN_EVENT_KIND_ACCOUNT_REGISTERED = 1;
+  PLUGIN_EVENT_KIND_ROOM_CREATED = 2;
+  PLUGIN_EVENT_KIND_MEMBER_JOINED = 3;
+  PLUGIN_EVENT_KIND_MEMBER_LEFT = 4;
+  PLUGIN_EVENT_KIND_CALL_STARTED = 5;
+  PLUGIN_EVENT_KIND_CALL_ENDED = 6;
+  PLUGIN_EVENT_KIND_ABUSE_REPORT_FILED = 7;
+  PLUGIN_EVENT_KIND_CHANNEL_CREATED = 8;
+  PLUGIN_EVENT_KIND_COMMUNITY_CREATED = 9;
+  PLUGIN_EVENT_KIND_CALL_LINK_CREATED = 10;
+}
+
+message PluginEventMetadata {
+  bytes event_id = 1;          // UUIDv7 unique event identifier.
+  PluginEventKind kind = 2;
+  uint64 occurred_at_ms = 3;
+  bytes actor_account = 4;     // Optional opaque account UUIDv7.
+  bytes subject_id = 5;        // Optional opaque room/channel/community/call UUIDv7.
+  uint32 member_count = 6;     // Optional aggregate count.
+  string reason_code = 7;      // Machine-readable code only (never user text).
+}
+
+enum CommunityRole {
+  COMMUNITY_ROLE_UNSPECIFIED = 0;
+  COMMUNITY_ROLE_OWNER = 1;
+  COMMUNITY_ROLE_ADMIN = 2;
+  COMMUNITY_ROLE_MODERATOR = 3;
+  COMMUNITY_ROLE_MEMBER = 4;
+}
+
+message ChannelInfo {
+  bytes channel_id = 1;
+  string handle = 2;           // Unique lowercase channel slug.
+  string title = 3;            // Display title (encrypted client-side for private channels).
+  string description = 4;
+  bytes owner_account = 5;
+  uint64 subscriber_count = 6;
+  bool verified = 7;
+  uint64 created_at_ms = 8;
+}
+
+message ChannelPost {
+  bytes post_id = 1;
+  bytes channel_id = 2;
+  bytes author_account = 3;
+  bytes payload = 4;           // Opaque ciphertext or signed public broadcast body.
+  uint64 published_at_ms = 5;
+  uint32 reply_count = 6;
+}
+
+message CommunityInfo {
+  bytes community_id = 1;
+  string name = 2;
+  string description = 3;
+  bytes owner_account = 4;
+  repeated bytes room_ids = 5;
+  repeated bytes channel_ids = 6;
+  uint64 member_count = 7;
+  uint64 created_at_ms = 8;
+}
+
+message CallLinkInfo {
+  bytes link_id = 1;
+  bytes room_id = 2;
+  string token_hash = 3;       // SHA-256 hex digest of shareable link token (never raw secret).
+  bool allow_guests = 4;       // Allow joining without full account registration.
+  uint64 expires_at_ms = 5;
+  uint32 max_participants = 6;
+  uint64 created_at_ms = 7;
+}

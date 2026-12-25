@@ -1,0 +1,47 @@
+# Standalone Cargo package so Tauri v2 GUI/WebView2 dependencies do not bloat
+# the server workspace Cargo.lock or break headless Linux/WASM checks.
+[workspace]
+
+[package]
+name = "stentor-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT OR Apache-2.0"
+description = "Tauri v2 desktop shell for Stentor"
+
+[lib]
+name = "stentor_desktop_lib"
+# Desktop-only Tauri v2 shell: avoid `cdylib` which overflows Windows GNU PE
+# export ordinals (>65535 symbols from Tauri/WebView2/windows crates).
+crate-type = ["rlib"]
+
+[[bin]]
+name = "stentor-desktop"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+todo = "deny"
+unimplemented = "deny"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.1", features = ["tray-icon", "image-png"] }
+tauri-plugin-single-instance = "=2.5.5"
+tauri-plugin-notification = "=2.8.1"
+tauri-plugin-window-state = "=2.5.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+thiserror = "=2.0.21"
+zeroize = { version = "=1.9.2", features = ["derive"] }
+tracing = "=0.1.45"
+tracing-subscriber = { version = "=0.3.24", features = ["env-filter", "fmt"] }

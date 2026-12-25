@@ -1,0 +1,21 @@
+{
+  "name": "create-stentor-app",
+  "version": "0.1.0",
+  "description": "Zero-dependency scaffolding CLI for branded Stentor web messengers (@stentor/ui and @stentor/web)",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "bin": {
+    "create-stentor-app": "./bin/create-stentor-app.mjs"
+  },
+  "files": [
+    "bin",
+    "templates",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node ./test/smoke.mjs"
+  }
+}

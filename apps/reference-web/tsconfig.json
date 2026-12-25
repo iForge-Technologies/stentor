@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "@stentor/ui": ["../../ui/src/index.ts"],
+      "@stentor/ui/*": ["../../ui/src/*"],
+      "@stentor/web": ["../../sdks/web/src/index.ts"],
+      "@stentor/web/*": ["../../sdks/web/src/*"]
+    }
+  },
+  "include": ["src"]
+}

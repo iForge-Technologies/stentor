@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "stentor.fullname" . }}
+  labels:
+    {{- include "stentor.labels" . | nindent 4 }}
+data:
+  STENTOR__SERVER__LISTEN: "0.0.0.0:{{ .Values.service.httpPort }}"
+  STENTOR__SERVER__PUBLIC_URL: {{ .Values.config.publicUrl | quote }}
+  STENTOR__TLS__MODE: "off"
+  STENTOR__AUTH__REGISTRATION: {{ .Values.config.registrationMode | quote }}
+  STENTOR__STORAGE__BACKEND: {{ .Values.config.storageBackend | quote }}
+  STENTOR__STORAGE__LISTEN_NOTIFY_ENABLED: {{ .Values.config.listenNotifyEnabled | quote }}
+  STENTOR__BLOBS__PATH: {{ .Values.config.blobsPath | quote }}
+  STENTOR__OBSERVABILITY__LOG_FORMAT: {{ .Values.config.logFormat | quote }}
+  STENTOR__OBSERVABILITY__METRICS_ENABLED: {{ .Values.config.metricsEnabled | quote }}
+  STENTOR__CALLS__TURN_ENABLED: {{ .Values.config.turnEnabled | quote }}
+  STENTOR__CALLS__REALM: {{ .Values.config.turnRealm | quote }}
+  {{- if .Values.config.turnPublicIp }}
+  STENTOR__CALLS__PUBLIC_IP: {{ .Values.config.turnPublicIp | quote }}
+  {{- end }}
+  STENTOR__SFU__ENABLED: {{ .Values.config.sfuEnabled | quote }}
+  {{- if .Values.config.sfuPublicIp }}
+  STENTOR__SFU__PUBLIC_IP: {{ .Values.config.sfuPublicIp | quote }}
+  {{- end }}
+  STENTOR__ADMIN__ADMIN_ENABLED: {{ .Values.config.adminEnabled | quote }}
+  STENTOR__PRIVACY__SEALED_SENDER_ENABLED: {{ .Values.config.sealedSenderEnabled | quote }}
+  STENTOR__PRIVACY__FRANKING_ENABLED: {{ .Values.config.frankingEnabled | quote }}

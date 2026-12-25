@@ -1,0 +1,134 @@
+{
+  "uid": "stentor-media-calls",
+  "title": "Stentor — TURN Relay & WebRTC SFU",
+  "tags": ["stentor", "turn", "sfu", "calls"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active TURN Allocations",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(stentor_turn_allocations_active)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active SFU Peers",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(stentor_sfu_peers_active)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active SFU Tracks",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(stentor_sfu_tracks_active)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "TURN Credentials Issued (1h)",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(increase(stentor_turn_credentials_issued_total[1h]))", "refId": "A" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "SFU RTP Throughput (Bytes/s)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_sfu_rtp_bytes_forwarded_total[1m]))",
+          "legendFormat": "sfu_rtp_bytes/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_turn_relayed_bytes_total[1m]))",
+          "legendFormat": "turn_relayed_bytes/s",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "SFU Packets, NACK Hits & PLI Requests",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_sfu_rtp_packets_forwarded_total[1m]))",
+          "legendFormat": "rtp_packets/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_sfu_nack_hits_total[1m]))",
+          "legendFormat": "nack_hits/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(stentor_sfu_pli_requests_total[1m]))",
+          "legendFormat": "pli_requests/s",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "TURN Requests & Drops",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_turn_requests_total[1m]))",
+          "legendFormat": "turn_requests/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_turn_dropped_total[1m]))",
+          "legendFormat": "turn_dropped/s",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Call Signals & SFU Evictions",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_call_signals_total[1m]))",
+          "legendFormat": "call_signals/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_sfu_evictions_total[5m]))",
+          "legendFormat": "sfu_evictions/s",
+          "refId": "B"
+        }
+      ]
+    }
+  ]
+}

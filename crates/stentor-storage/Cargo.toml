@@ -1,0 +1,29 @@
+[package]
+name = "stentor-storage"
+description = "Repository traits, CAS/locking contracts, SQLite backend, and conformance suite for Stentor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["sqlite"]
+sqlite = ["dep:sqlx", "sqlx/sqlite", "dep:tokio"]
+postgres = ["dep:sqlx", "sqlx/postgres"]
+
+[dependencies]
+stentor-core = { workspace = true, default-features = false }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+sqlx = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+tempfile = { workspace = true }

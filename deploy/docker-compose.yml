@@ -1,0 +1,153 @@
+# Production self-hosted Stentor stack:
+#   Stentor + PostgreSQL 17 + Caddy TLS reverse proxy + Prometheus + Grafana
+#
+# Copy required environment variables into a private `.env` file (mode 0600)
+# before running `docker compose -f deploy/docker-compose.yml up -d`.
+# Never commit real secrets.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${STENTOR_POSTGRES_DB:-stentor}
+      POSTGRES_USER: ${STENTOR_POSTGRES_USER:-stentor}
+      POSTGRES_PASSWORD: ${STENTOR_POSTGRES_PASSWORD:?STENTOR_POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${STENTOR_POSTGRES_USER:-stentor} -d ${STENTOR_POSTGRES_DB:-stentor}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+
+  stentor:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        STENTOR_FEATURES: "cli,postgres"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      STENTOR__SERVER__LISTEN: "0.0.0.0:8443"
+      STENTOR__SERVER__PUBLIC_URL: "https://${STENTOR_DOMAIN:?STENTOR_DOMAIN must be set in .env}"
+      STENTOR__TLS__MODE: "off"
+      STENTOR__STORAGE__BACKEND: "postgres"
+      STENTOR__STORAGE__URL: "postgres://${STENTOR_POSTGRES_USER:-stentor}:${STENTOR_POSTGRES_PASSWORD:?STENTOR_POSTGRES_PASSWORD must be set in .env}@postgres:5432/${STENTOR_POSTGRES_DB:-stentor}"
+      STENTOR__STORAGE__MAX_CONNECTIONS: "24"
+      STENTOR__STORAGE__LISTEN_NOTIFY_ENABLED: "true"
+      STENTOR__BLOBS__PATH: "/data/blobs"
+      STENTOR__AUTH__REGISTRATION: "${STENTOR_REGISTRATION_MODE:-invite-only}"
+      STENTOR__CALLS__PUBLIC_IP: "${STENTOR_PUBLIC_IP:?STENTOR_PUBLIC_IP must be set in .env}"
+      STENTOR__CALLS__REALM: "${STENTOR_DOMAIN:?STENTOR_DOMAIN must be set in .env}"
+      STENTOR__CALLS__TURN_SHARED_SECRET: "${STENTOR_TURN_SECRET:?STENTOR_TURN_SECRET must be set in .env}"
+      STENTOR__SFU__PUBLIC_IP: "${STENTOR_PUBLIC_IP:?STENTOR_PUBLIC_IP must be set in .env}"
+      STENTOR__ADMIN__ADMIN_ENABLED: "${STENTOR_ADMIN_ENABLED:-false}"
+      STENTOR__ADMIN__ADMIN_TOKEN_HASH: "${STENTOR_ADMIN_TOKEN_HASH:-}"
+      STENTOR__ADMIN__ADMIN_OPERATOR_TOKEN_HASH: "${STENTOR_ADMIN_OPERATOR_TOKEN_HASH:-}"
+      STENTOR__OBSERVABILITY__LOG_FORMAT: "json"
+      STENTOR__OBSERVABILITY__METRICS_ENABLED: "true"
+    volumes:
+      - stentor_data:/data
+      - stentor_certs:/certs:ro
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "5349:5349/tcp"
+      - "3480:3480/udp"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - internal
+      - edge
+
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      stentor:
+        condition: service_healthy
+    environment:
+      STENTOR_DOMAIN: ${STENTOR_DOMAIN:?STENTOR_DOMAIN must be set in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - edge
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./grafana/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SERVER_ROOT_URL: "https://${STENTOR_DOMAIN:?STENTOR_DOMAIN must be set in .env}/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+      - ./grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./grafana/stentor-overview.json:/var/lib/grafana/dashboards/stentor-overview.json:ro
+      - ./grafana/stentor-media-calls.json:/var/lib/grafana/dashboards/stentor-media-calls.json:ro
+      - ./grafana/stentor-push-storage.json:/var/lib/grafana/dashboards/stentor-push-storage.json:ro
+      - grafana_data:/var/lib/grafana
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - internal
+
+volumes:
+  postgres_data:
+  stentor_data:
+  stentor_certs:
+  caddy_data:
+  caddy_config:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  internal:
+    internal: true
+  edge:

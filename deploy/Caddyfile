@@ -1,0 +1,42 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+{$STENTOR_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+		-Server
+	}
+
+	# Never expose raw Prometheus metrics to the public internet.
+	@metrics path /metrics
+	respond @metrics 403
+
+	# Restrict Admin API optionally by source IP range in production.
+	# Example: uncomment and set your operator VPN CIDR.
+	# @admin_blocked {
+	#     path /v1/admin/*
+	#     not remote_ip 10.0.0.0/8 127.0.0.1/32
+	# }
+	# respond @admin_blocked 403
+
+	reverse_proxy stentor:8443 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		flush_interval -1
+	}
+
+	log {
+		output stdout
+		format json {
+			time_format iso8601
+		}
+	}
+}

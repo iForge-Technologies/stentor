@@ -1,0 +1,15 @@
+apiVersion: v2
+name: stentor
+description: Self-hosted Rust-native E2EE messenger server with embedded STUN/TURN and SFU
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - stentor
+  - e2ee
+  - messaging
+  - mls
+  - webrtc
+  - self-hosted
+maintainers:
+  - name: Stentor Project

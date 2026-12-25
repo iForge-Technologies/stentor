@@ -1,0 +1,52 @@
+[Unit]
+Description=Stentor Self-Hosted E2EE Messenger Server
+Documentation=https://github.com/stentor/stentor
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/stentor serve --config /etc/stentor/stentor.toml
+EnvironmentFile=-/etc/stentor/stentor.env
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# Least-privilege dynamic identity & filesystem sandboxing
+DynamicUser=yes
+StateDirectory=stentor
+StateDirectoryMode=0700
+ReadWritePaths=/var/lib/stentor
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+# Resource bounds & high-concurrency socket limit
+MemoryMax=4G
+TasksMax=4096
+LimitNOFILE=131072
+OOMScoreAdjust=-200
+
+# Structured journal logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=stentor
+
+[Install]
+WantedBy=multi-user.target

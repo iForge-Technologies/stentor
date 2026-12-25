@@ -1,0 +1,618 @@
+/*
+ * @stentor/ui — Calls & Rooms Hub + Active 1:1 / SFU Stages
+ */
+
+.stcl-hub {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--st-space-5);
+  gap: var(--st-space-5);
+  background-color: var(--st-bg);
+}
+
+.stcl-hub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.stcl-hub-title {
+  margin: 0;
+  font-size: var(--st-text-xl);
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.stcl-hub-sub {
+  margin: 4px 0 0;
+  font-size: var(--st-text-sm);
+  color: var(--st-ink-muted);
+}
+
+.stcl-hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--st-space-5);
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.stcl-history-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--st-border);
+  background-color: var(--st-surface);
+  padding: var(--st-space-4);
+}
+
+.stcl-filter-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stcl-filter-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.stcl-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stcl-history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: var(--st-radius-md);
+  transition: background-color var(--st-dur-fast) var(--st-ease);
+}
+
+.stcl-history-row:hover {
+  background-color: var(--st-surface-hover);
+}
+
+.stcl-history-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stcl-history-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stcl-history-name {
+  font-size: var(--st-text-base);
+  font-weight: 500;
+  color: var(--st-ink);
+}
+
+.stcl-history-dir--missed {
+  color: var(--st-danger-text);
+}
+
+.stcl-history-dir--incoming,
+.stcl-history-dir--outgoing {
+  color: var(--st-accent);
+}
+
+.stcl-history-meta {
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+.stcl-actions-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+}
+
+.stcl-action-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--st-space-4);
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--st-border);
+  background-color: var(--st-surface);
+}
+
+.stcl-action-card h3 {
+  margin: 0;
+  font-size: var(--st-text-base);
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.stcl-action-card p {
+  margin: 0;
+  font-size: var(--st-text-sm);
+  color: var(--st-ink-muted);
+}
+
+.stcl-btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.stcl-link-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--st-radius-md);
+  border: 1px solid var(--st-border);
+  background-color: var(--st-bg-subtle);
+}
+
+.stcl-link-text {
+  font-family: var(--st-font-mono);
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stcl-join-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.stcl-sched-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--st-accent);
+}
+
+.stcl-sched-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stcl-sched-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--st-radius-md);
+  background-color: var(--st-bg-subtle);
+  border: 1px solid var(--st-border);
+}
+
+.stcl-sched-row div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stcl-sched-row strong {
+  font-size: var(--st-text-sm);
+  color: var(--st-ink);
+}
+
+.stcl-sched-row span,
+.stcl-muted {
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+/* ── Active 1:1 & SFU Call Stages ───────────────────────────────────────── */
+
+.stcl-stage {
+  position: fixed;
+  inset: 0;
+  z-index: var(--st-z-call);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--st-bg);
+  color: var(--st-ink);
+  padding: var(--st-space-4);
+  gap: var(--st-space-3);
+  contain: layout style paint;
+}
+
+.stcl-stage-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-2);
+  flex-wrap: wrap;
+}
+
+.stcl-verify-pill,
+.stcl-timer-pill,
+.stcl-dock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--st-radius-full);
+  border: 1px solid var(--st-glass-border);
+  background-color: var(--st-glass-bg-strong);
+  backdrop-filter: var(--st-glass-blur);
+  color: var(--st-ink);
+  font-size: var(--st-text-xs);
+  font-weight: 500;
+}
+
+.stcl-verify-pill {
+  color: var(--st-accent);
+  border-color: var(--st-accent-border);
+}
+
+.stcl-top-right {
+  display: flex;
+  gap: 8px;
+}
+
+.stcl-dock-chip {
+  cursor: pointer;
+}
+
+.stcl-dock-chip.is-active {
+  background-color: var(--st-accent);
+  color: var(--st-accent-ink);
+}
+
+.stcl-banner {
+  padding: 8px 14px;
+  border-radius: var(--st-radius-md);
+  background-color: var(--st-ephemeral-soft);
+  border: 1px solid var(--st-ephemeral-border);
+  color: var(--st-ephemeral-text);
+  font-size: var(--st-text-sm);
+  text-align: center;
+}
+
+.stcl-banner.is-danger {
+  background-color: var(--st-danger-soft);
+  border-color: var(--st-danger-border);
+  color: var(--st-danger-text);
+}
+
+.stcl-video-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--st-radius-2xl);
+  overflow: hidden;
+  border: 1px solid var(--st-border);
+  background-color: var(--st-bg-subtle);
+  display: grid;
+  place-items: center;
+}
+
+.stcl-remote-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stcl-remote-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.stcl-stage-name {
+  font-size: var(--st-text-lg);
+  font-weight: 600;
+}
+
+.stcl-pip-video {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 180px;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--st-glass-border);
+  background-color: var(--st-surface);
+  object-fit: cover;
+  box-shadow: var(--st-shadow-float);
+}
+
+.stcl-dock {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: var(--st-radius-full);
+  border: 1px solid var(--st-glass-border);
+  background-color: var(--st-glass-bg-strong);
+  backdrop-filter: var(--st-glass-blur);
+  box-shadow: var(--st-shadow-glass);
+}
+
+.stcl-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--st-radius-full);
+  border: 1px solid var(--st-border);
+  background-color: var(--st-surface-elevated);
+  color: var(--st-ink);
+  cursor: pointer;
+  transition: background-color var(--st-dur-fast) var(--st-ease),
+    transform var(--st-dur-fast) var(--st-ease);
+}
+
+.stcl-dock-btn:hover {
+  background-color: var(--st-surface-hover);
+}
+
+.stcl-dock-btn.is-active-off {
+  background-color: var(--st-danger-soft);
+  border-color: var(--st-danger-border);
+  color: var(--st-danger-text);
+}
+
+.stcl-dock-btn.is-active {
+  background-color: var(--st-accent);
+  color: var(--st-accent-ink);
+}
+
+.stcl-dock-btn.is-hangup {
+  background-color: var(--st-danger);
+  border-color: var(--st-danger);
+  color: #ffffff;
+}
+
+/* ── Incoming call HUD ──────────────────────────────────────────────────── */
+
+.stcl-stage--incoming {
+  display: grid;
+  place-items: center;
+}
+
+.stcl-incoming-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: var(--st-space-8) var(--st-space-6);
+  border-radius: var(--st-radius-2xl);
+  border: 1px solid var(--st-glass-border);
+  background-color: var(--st-glass-bg-strong);
+  backdrop-filter: var(--st-glass-blur);
+  box-shadow: var(--st-shadow-glass);
+  min-width: 300px;
+}
+
+.stcl-incoming-ring {
+  padding: 6px;
+  border-radius: var(--st-radius-full);
+  border: 2px solid var(--st-accent);
+}
+
+.stcl-incoming-name {
+  margin: 0;
+  font-size: var(--st-text-2xl);
+  font-weight: 600;
+}
+
+.stcl-incoming-sub {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--st-text-sm);
+  color: var(--st-accent);
+}
+
+.stcl-incoming-actions {
+  display: flex;
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.stcl-round-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background-color: transparent;
+  color: var(--st-ink);
+  font-size: var(--st-text-xs);
+  cursor: pointer;
+}
+
+.stcl-round-btn svg {
+  width: 52px;
+  height: 52px;
+  padding: 15px;
+  border-radius: var(--st-radius-full);
+}
+
+.stcl-round-btn.is-danger svg {
+  background-color: var(--st-danger);
+  color: #ffffff;
+}
+
+.stcl-round-btn.is-accept svg {
+  background-color: var(--st-accent);
+  color: var(--st-accent-ink);
+}
+
+.stcl-round-btn.is-neutral svg {
+  background-color: var(--st-surface-elevated);
+  border: 1px solid var(--st-border);
+}
+
+/* ── SFU Grid ───────────────────────────────────────────────────────────── */
+
+.stcl-sfu-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--st-space-3);
+}
+
+.stcl-sfu-body.with-drawer {
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+
+.stcl-sfu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--st-space-3);
+  align-content: center;
+}
+
+.stcl-tile {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--st-border);
+  background-color: var(--st-surface);
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+}
+
+.stcl-tile.is-speaking {
+  border: 2px solid var(--st-accent);
+}
+
+.stcl-tile.is-screen {
+  grid-column: span 2;
+}
+
+.stcl-tile-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stcl-tile-avatar {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+.stcl-tile-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--st-radius-full);
+  background-color: var(--st-glass-solid);
+  border: 1px solid var(--st-border);
+  color: var(--st-ink);
+  font-size: var(--st-text-xs);
+}
+
+.stcl-wave-indicator {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.stcl-wave-indicator i {
+  display: block;
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background-color: var(--st-accent);
+}
+
+.stcl-sfu-drawer {
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--st-border);
+  background-color: var(--st-surface);
+  display: flex;
+  flex-direction: column;
+  padding: var(--st-space-3);
+  gap: var(--st-space-3);
+}
+
+.stcl-sfu-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stcl-sfu-drawer-head h3 {
+  margin: 0;
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+}
+
+.stcl-sfu-drawer-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stcl-participant-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--st-radius-sm);
+  background-color: var(--st-bg-subtle);
+  font-size: var(--st-text-sm);
+}
+
+.stcl-participant-row span {
+  flex: 1;
+}
+
+.stcl-sfu-chat-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--st-text-xs);
+  color: var(--st-ink-muted);
+}
+
+@media (max-width: 768px) {
+  .stcl-hub-grid,
+  .stcl-sfu-body.with-drawer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stcl-pip-video {
+    width: 112px;
+  }
+}

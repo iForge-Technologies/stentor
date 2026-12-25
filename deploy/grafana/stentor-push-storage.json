@@ -1,0 +1,99 @@
+{
+  "uid": "stentor-push-storage",
+  "title": "Stentor — Push, MLS & Blob Storage",
+  "tags": ["stentor", "push", "storage", "mls"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Content-Free Push Dispatch",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (provider) (rate(stentor_push_sent_total[5m]))",
+          "legendFormat": "sent ({{provider}})",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (provider) (rate(stentor_push_failed_total[5m]))",
+          "legendFormat": "failed ({{provider}})",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(stentor_push_coalesced_total[5m]))",
+          "legendFormat": "coalesced",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "MLS Group Commits & Epoch CAS Conflicts",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_e2ee_group_commits_total[5m]))",
+          "legendFormat": "commits/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_e2ee_epoch_conflicts_total[5m]))",
+          "legendFormat": "epoch_conflicts/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(stentor_group_commit_rate_limit_rejections_total[5m]))",
+          "legendFormat": "commit_rate_limited/s",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Encrypted Blob I/O (Bytes Written/s)",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_blobs_bytes_written_total[5m]))",
+          "legendFormat": "bytes_written/s",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Blob Operations (Uploads, Range Reads, GC)",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(stentor_blobs_uploaded_total[5m]))",
+          "legendFormat": "uploads/s",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(stentor_blobs_range_reads_total[5m]))",
+          "legendFormat": "range_reads/s",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(stentor_blobs_gc_deleted_total[5m]))",
+          "legendFormat": "gc_deleted/s",
+          "refId": "C"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Stentor",
+  "version": "0.1.0",
+  "identifier": "app.stentor.desktop",
+  "build": {
+    "beforeDevCommand": "npm --prefix ../reference-web run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm --prefix ../reference-web run build",
+    "frontendDist": "../../reference-web/dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Stentor",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 760,
+        "minHeight": 540,
+        "center": true,
+        "resizable": true,
+        "visible": true
+      }
+    ],
+    "trayIcon": {
+      "id": "stentor-tray",
+      "iconPath": "icons/icon.png",
+      "iconAsTemplate": false,
+      "tooltip": "Stentor — End-to-End Encrypted Messenger",
+      "menuOnLeftClick": false
+    },
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http: https: ipc: http://ipc.localhost; media-src 'self' blob: data:; img-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "shortDescription": "Self-hosted end-to-end encrypted messenger",
+    "longDescription": "Stentor desktop client wrapping the reference web app with a persistent WebSocket connection while running, hide-to-tray lifecycle, and client-decrypted native OS notifications."
+  },
+  "plugins": {
+    "updater": {
+      "active": false,
+      "pubkey": "",
+      "endpoints": [],
+      "comment": "DISABLED: no auto-updater plugin, signing key, or update endpoint is configured. Operators enabling updates must provision real minisign keys and HTTPS endpoints."
+    }
+  }
+}

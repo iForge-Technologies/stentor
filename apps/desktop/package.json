@@ -1,0 +1,19 @@
+{
+  "name": "@stentor/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tauri v2 desktop wrapper for the Stentor reference web app",
+  "scripts": {
+    "build:web": "npm --prefix ../reference-web run build",
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "clippy": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "config:check": "cargo test --manifest-path src-tauri/Cargo.toml -- tauri_config"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.10.0"
+  }
+}

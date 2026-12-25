@@ -1,0 +1,27 @@
+[package]
+name = "stentor-client-wasm"
+description = "wasm-bindgen bindings for Stentor's headless client engine (@stentor/web)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+stentor-core = { workspace = true, default-features = false }
+stentor-proto = { workspace = true }
+stentor-crypto = { workspace = true, default-features = false, features = ["sframe"] }
+stentor-client-core = { workspace = true, default-features = false }
+wasm-bindgen = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[package.metadata.wasm-pack.profile.release]
+# Rust 1.100 emits bulk-memory instructions unsupported by the older bundled wasm-opt.
+wasm-opt = false

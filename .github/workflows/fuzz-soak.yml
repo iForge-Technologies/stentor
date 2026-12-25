@@ -1,0 +1,119 @@
+name: Fuzz & Soak
+
+on:
+  schedule:
+    # Weekly Sunday 03:00 UTC
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      fuzz_seconds:
+        description: "Max fuzz duration per target in seconds"
+        required: false
+        default: "300"
+      run_soak:
+        description: "Run manual tc netem chaos / 50k-conn soak harness if scripts/soak/ harnesses exist"
+        required: false
+        type: boolean
+        default: false
+      soak_profile:
+        description: "Soak profile script under scripts/soak/ (without .sh)"
+        required: false
+        type: choice
+        options:
+          - soak_50k_rolling_restart
+          - tc_netem_chaos
+          - pg_listen_notify_stress
+        default: soak_50k_rolling_restart
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: cargo-fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Targets defined in fuzz/Cargo.toml:
+        target:
+          - decode_envelope
+          - mls_decrypt_and_pad
+          - media_sframe_rtp
+          - ssrf_urls
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-fuzz
+      - name: Check whether fuzz target exists
+        id: check
+        shell: bash
+        run: |
+          if [ -f "fuzz/fuzz_targets/${{ matrix.target }}.rs" ]; then
+            echo "exists=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "exists=false" >> "${GITHUB_OUTPUT}"
+            echo "Skipping planned fuzz target '${{ matrix.target }}': fuzz/fuzz_targets/${{ matrix.target }}.rs is not yet present."
+          fi
+      - name: Run cargo-fuzz target
+        if: steps.check.outputs.exists == 'true'
+        env:
+          FUZZ_SECONDS: ${{ inputs.fuzz_seconds || '300' }}
+        run: |
+          cargo +nightly fuzz run "${{ matrix.target }}" -- \
+            -max_total_time="${FUZZ_SECONDS}" \
+            -print_final_stats=1
+      - name: Upload crash artifacts on failure
+        if: failure() && steps.check.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crash-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}/**
+          if-no-files-found: ignore
+
+  soak-and-chaos:
+    name: Manual tc netem chaos / 50k-conn soak
+    if: github.event_name == 'workflow_dispatch' && inputs.run_soak == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - name: Install iproute2 (for tc netem)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iproute2
+      - name: Run soak / chaos harness from scripts/soak/
+        env:
+          SOAK_PROFILE: ${{ inputs.soak_profile || 'soak_50k_rolling_restart' }}
+        shell: bash
+        run: |
+          if [ ! -d scripts/soak ]; then
+            echo "scripts/soak/ directory not found; nothing to execute."
+            exit 0
+          fi
+          SCRIPT="scripts/soak/${SOAK_PROFILE}.sh"
+          if [ -f "${SCRIPT}" ]; then
+            chmod +x "${SCRIPT}"
+            "${SCRIPT}"
+          else
+            echo "Requested profile script ${SCRIPT} not found. Available scripts:"
+            find scripts/soak -maxdepth 2 -type f -name '*.sh' | sort
+            exit 1
+          fi
+      - name: Upload soak logs & metrics (if produced)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-results-${{ inputs.soak_profile || 'soak_50k_rolling_restart' }}
+          path: scripts/soak/results/**
+          if-no-files-found: ignore

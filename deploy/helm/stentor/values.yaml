@@ -1,0 +1,108 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/stentor/stentor
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8443"
+  prometheus.io/path: "/metrics"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  httpPort: 8443
+  turnUdpPort: 3478
+  turnTcpPort: 3478
+  turnsTcpPort: 5349
+  sfuUdpPort: 3480
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: chat.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+persistence:
+  enabled: true
+  accessModes:
+    - ReadWriteOnce
+  size: 20Gi
+  storageClass: ""
+
+config:
+  publicUrl: "https://chat.example.com"
+  registrationMode: "invite-only"
+  storageBackend: "sqlite"
+  storageUrl: "sqlite:///data/stentor.db?mode=rwc"
+  blobsPath: "/data/blobs"
+  logFormat: "json"
+  metricsEnabled: true
+  turnEnabled: true
+  turnPublicIp: ""
+  turnRealm: "chat.example.com"
+  sfuEnabled: true
+  sfuPublicIp: ""
+  adminEnabled: false
+  sealedSenderEnabled: false
+  frankingEnabled: false
+  listenNotifyEnabled: false
+
+# Supply real secret values via --set, an external secret manager, or an existing Secret.
+existingSecret: ""
+secrets:
+  storageUrl: ""
+  turnSharedSecret: ""
+  adminTokenHash: ""
+  adminOperatorTokenHash: ""
+  frankingKeyHex: ""
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 75
+  targetMemoryUtilizationPercentage: 80
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
