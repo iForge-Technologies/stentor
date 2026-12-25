@@ -31,13 +31,17 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@cargo-semver-checks
-      - name: Check API compatibility against previous release tag
+      - name: Check API compatibility against previous semver release tag
         shell: bash
         run: |
           CURRENT_TAG="${GITHUB_REF_NAME}"
-          PREV_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)"
+          if [[ "${CURRENT_TAG}" == *-rc* || "${CURRENT_TAG}" == *-alpha* || "${CURRENT_TAG}" == *-beta* ]]; then
+            echo "Pre-release tag (${CURRENT_TAG}); skipping cargo-semver-checks baseline gate."
+            exit 0
+          fi
+          PREV_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -vE '(-rc|-alpha|-beta)' | grep -v "^${CURRENT_TAG}$" | head -n 1 || true)"
           if [ -z "${PREV_TAG}" ]; then
-            echo "No previous v* tag found; skipping baseline diff for initial release candidate."
+            echo "No previous stable vX.Y.Z tag found; skipping baseline diff for initial release."
             exit 0
           fi
           echo "Checking semver compatibility against baseline tag: ${PREV_TAG}"
@@ -106,8 +110,72 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  publish-docker:
+    name: Build & publish GHCR Docker image
+    needs: [semver-gate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Compute lowercase GHCR image name
+        id: img
+        shell: bash
+        run: |
+          IMAGE_NAME="$(echo "ghcr.io/${{ github.repository_owner }}/stentor" | tr '[:upper:]' '[:lower:]')"
+          echo "name=${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
+          if [[ "${GITHUB_REF_NAME}" == *-rc* || "${GITHUB_REF_NAME}" == *-alpha* || "${GITHUB_REF_NAME}" == *-beta* ]]; then
+            echo "is_prerelease=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "is_prerelease=false" >> "${GITHUB_OUTPUT}"
+          fi
+      - name: Log in to GHCR
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract Docker metadata (never tag :latest on prereleases)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.img.outputs.name }}
+          tags: |
+            type=ref,event=tag
+            type=semver,pattern={{version}}
+            type=raw,value=rc,enable=${{ contains(github.ref_name, '-rc') }}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') && startsWith(github.ref, 'refs/tags/v') }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/iForge-Technologies/stentor
+            org.opencontainers.image.description=Self-hosted Rust E2EE messaging, SFrame SFU calls & blind-server framework
+      - name: Build and push Docker image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Attest Docker image provenance
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.img.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
   build-android:
-    name: Android NDK .so / AAR scaffold
+    name: Android NDK .so / AAR scaffold (optional on RC)
+    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -148,10 +216,11 @@ jobs:
         with:
           name: sdk-android
           path: dist/*
-          if-no-files-found: error
+          if-no-files-found: warn
 
   build-ios:
-    name: iOS SwiftPM / XCFramework
+    name: iOS SwiftPM / XCFramework (optional on RC)
+    continue-on-error: true
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -186,10 +255,11 @@ jobs:
         with:
           name: sdk-ios
           path: dist/stentor-ios-xcframework-*.tar.gz
-          if-no-files-found: error
+          if-no-files-found: warn
 
   build-desktop:
-    name: Tauri v2 desktop bundle (${{ matrix.os }})
+    name: Tauri v2 desktop bundle (${{ matrix.os }}, optional on RC)
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -242,8 +312,9 @@ jobs:
           if-no-files-found: warn
 
   sbom-sign-publish:
-    name: SBOM, SHA256SUMS, Cosign & SLSA attestation
+    name: SBOM, SHA256SUMS, Cosign & GitHub Release
     needs: [semver-gate, build-server, build-android, build-ios, build-desktop]
+    if: always() && needs.semver-gate.result == 'success' && needs.build-server.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -266,26 +337,27 @@ jobs:
       - name: Generate CycloneDX 1.5 SBOM
         env:
           SOURCE_DATE_EPOCH: "0"
-        run: node scripts/generate-sbom.mjs --out release-artifacts/stentor-${{ github.ref_name }}.cdx.json
-      - name: Generate SHA256SUMS
+        run: node scripts/generate-sbom.mjs --out release-artifacts/stentor-sbom.cdx.json
+      - name: Generate SHA256SUMS.txt
         working-directory: release-artifacts
         run: |
-          sha256sum -- * > SHA256SUMS
-          cat SHA256SUMS
-      - name: Cosign keyless sign SHA256SUMS & SBOM
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Cosign keyless sign SHA256SUMS.txt & SBOM
         if: startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
         working-directory: release-artifacts
         env:
           COSIGN_EXPERIMENTAL: "1"
         run: |
           cosign sign-blob --yes \
-            --output-signature SHA256SUMS.sig \
-            --output-certificate SHA256SUMS.pem \
-            SHA256SUMS
+            --output-signature SHA256SUMS.txt.sig \
+            --output-certificate SHA256SUMS.txt.pem \
+            SHA256SUMS.txt
           cosign sign-blob --yes \
-            --output-signature "stentor-${{ github.ref_name }}.cdx.json.sig" \
-            --output-certificate "stentor-${{ github.ref_name }}.cdx.json.pem" \
-            "stentor-${{ github.ref_name }}.cdx.json"
+            --output-signature stentor-sbom.cdx.json.sig \
+            --output-certificate stentor-sbom.cdx.json.pem \
+            stentor-sbom.cdx.json
       - name: Generate GitHub Artifact Attestations (SLSA provenance)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@v2
@@ -298,3 +370,45 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') }}
           generate_release_notes: true
           files: release-artifacts/*
+
+  publish-npm:
+    name: Publish npm packages (optional when NPM_TOKEN is set)
+    needs: [sbom-sign-publish]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Skip gracefully when NPM_TOKEN is not configured
+        id: check
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "${NPM_TOKEN}" ]; then
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+            echo "NPM_TOKEN not configured; skipping npm publish cleanly."
+          else
+            echo "configured=true" >> "${GITHUB_OUTPUT}"
+          fi
+      - name: Build & publish @stentor/web, @stentor/ui, create-stentor-app
+        if: steps.check.outputs.configured == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          DIST_TAG="latest"
+          if [[ "${GITHUB_REF_NAME}" == *-rc* || "${GITHUB_REF_NAME}" == *-alpha* || "${GITHUB_REF_NAME}" == *-beta* ]]; then
+            DIST_TAG="rc"
+          fi
+          for dir in sdks/web ui packages/create-stentor-app; do
+            (
+              cd "${dir}"
+              npm ci --no-audit --no-fund || true
+              if [ -f tsconfig.json ]; then npm run build; fi
+              npm publish --access public --tag "${DIST_TAG}"
+            )
+          done

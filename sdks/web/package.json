@@ -1,10 +1,29 @@
 {
   "name": "@stentor/web",
   "version": "0.1.0",
-  "description": "TypeScript SDK wrapper for Stentor (Phase 2 walking skeleton)",
+  "description": "Headless TypeScript SDK wrapper for Stentor (WASM, media, WebRTC calls, SFU, rich messaging)",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "pkg"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iForge-Technologies/stentor.git",
+    "directory": "sdks/web"
+  },
+  "homepage": "https://github.com/iForge-Technologies/stentor#readme",
+  "bugs": {
+    "url": "https://github.com/iForge-Technologies/stentor/issues"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"

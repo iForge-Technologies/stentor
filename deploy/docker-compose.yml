@@ -26,6 +26,7 @@ services:
       - internal
 
   stentor:
+    image: ghcr.io/iforge-technologies/stentor:1.0.0-rc.1
     build:
       context: ..
       dockerfile: deploy/Dockerfile

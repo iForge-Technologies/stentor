@@ -7,11 +7,11 @@
 #   5349/tcp - Embedded TURN-over-TLS (TURNS)
 #   3480/udp - Embedded WebRTC SFU (UDP)
 
-FROM rust:1.98-bookworm AS builder
+FROM rust:1.100.1-bookworm AS builder
 
 WORKDIR /src
 
-# Build dependencies required by bundled SQLite/TLS/OpenSSL-free crates.
+# Build dependencies required by bundled SQLite/TLS/proto crates.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     libssl-dev \
@@ -19,13 +19,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY Cargo.toml Cargo.lock ./
+COPY proto ./proto
 COPY crates ./crates
 
 ARG STENTOR_FEATURES="cli,postgres"
 RUN cargo build --release --locked -p stentor --bin stentor --features "${STENTOR_FEATURES}" \
     && strip target/release/stentor
 
-FROM node:22-bookworm-slim AS admin-web-builder
+FROM node:24-bookworm-slim AS admin-web-builder
 
 WORKDIR /src
 COPY ui ./ui
@@ -35,6 +36,10 @@ WORKDIR /src/apps/admin-web
 RUN npm install --no-audit --no-fund && npm run build
 
 FROM debian:bookworm-slim AS runtime
+
+LABEL org.opencontainers.image.source="https://github.com/iForge-Technologies/stentor" \
+      org.opencontainers.image.title="Stentor" \
+      org.opencontainers.image.description="Self-hosted Rust E2EE messaging, SFrame SFU calls & blind-server framework"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \

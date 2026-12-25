@@ -12,6 +12,15 @@
     "templates",
     "README.md"
   ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iForge-Technologies/stentor.git",
+    "directory": "packages/create-stentor-app"
+  },
+  "homepage": "https://github.com/iForge-Technologies/stentor#readme",
+  "bugs": {
+    "url": "https://github.com/iForge-Technologies/stentor/issues"
+  },
   "engines": {
     "node": ">=20.0.0"
   },

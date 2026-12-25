@@ -218,16 +218,19 @@ wal_checkpoint_interval_secs = 60
 
 ## How to Use: Code Snippets & Developer Docs
 
-### 1. Run the Server (Single Binary or Docker Compose)
+### 1. Run the Server (Prebuilt Docker Image, Binary, or Source)
 
 ```sh
-# Local single-binary startup (auto-creates config & SQLite database)
+# Pull the prebuilt 1.0.0-rc.1 container image from GHCR
+docker pull ghcr.io/iforge-technologies/stentor:1.0.0-rc.1
+
+# Or launch the full stack with Docker Compose (Stentor + PostgreSQL + Caddy + Prometheus + Grafana)
+docker compose -f deploy/docker-compose.yml up -d
+
+# Or run locally from source (auto-creates config & SQLite database)
 cargo run -p stentor -- init
 cargo run -p stentor -- doctor
 cargo run -p stentor -- serve
-
-# Or launch with Docker Compose (Stentor + PostgreSQL + Caddy + Prometheus + Grafana)
-docker compose -f deploy/docker-compose.yml up -d
 ```
 
 Endpoints: `GET /healthz` (liveness) · `GET /readyz` (`SELECT 1` readiness) · `GET /metrics` (content-free Prometheus).
