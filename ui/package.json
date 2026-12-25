@@ -26,6 +26,15 @@
     "src/calls/calls.css",
     "src/media/media.css"
   ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iForge-Technologies/stentor.git",
+    "directory": "ui"
+  },
+  "homepage": "https://github.com/iForge-Technologies/stentor#readme",
+  "bugs": {
+    "url": "https://github.com/iForge-Technologies/stentor/issues"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
