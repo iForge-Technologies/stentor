@@ -206,7 +206,7 @@ wal_checkpoint_interval_secs = 60
 # listen_notify_channel = "stentor_events"
 ```
 
-### Coming in v2 (Target: January 2027)
+### Coming in v2 (Target: January-February 2027)
 
 - **True Multi-Node Horizontal Clustering:** Live multi-node `LISTEN/NOTIFY` / NATS pub/sub, sticky WebSocket routing, distributed SFU/TURN room registry, and 50k-connection rolling-restart soak verification.
 - **Developer-Configurable Privacy & Moderation Mode:** Per-deployment or per-room choice between **Blind-Server E2EE (Default)** and opt-in **Server-Managed Mode (TLS + At-Rest)** with logging, retention policies, server-side search, and AI moderation webhooks — always surfaced with explicit protocol & UI trust badges (zero silent downgrades).
